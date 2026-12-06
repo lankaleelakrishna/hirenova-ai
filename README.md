@@ -7,7 +7,7 @@ Everything runs in the user's browser.
 
 1. **Upload** a resume (PDF or DOCX) or paste the text on `/scan`, with an optional target role.
 2. **ATS score (free).** The resume is read in the browser and scored out of 100. The user sees a breakdown, strengths, weaknesses, recommendations and missing keywords.
-3. **Convert (paid).** The user clicks **Pay ₹49 & Download**, which opens Razorpay Checkout.
+3. **Convert (paid).** The user clicks **Pay ₹99 & Download**, which opens Razorpay Checkout.
 4. **Download.** When the payment succeeds, the resume is converted into a clean, single-column ATS-friendly PDF and downloaded automatically. A **Download again** button stays available for the rest of the browser session.
 
 ## Setup

@@ -6,11 +6,11 @@ const BASE = process.env.NEXT_PUBLIC_BASE_URL || 'https://gethirenova.com'
 
 export const metadata = {
   title: 'HireNova AI — Free ATS Resume Score & ATS-Friendly Resume',
-  description: 'Check your resume ATS score for free. Convert it into an ATS-friendly resume and download the PDF instantly for ₹49.',
+  description: 'Check your resume ATS score for free. Convert it into an ATS-friendly resume and download the PDF instantly for ₹99.',
   metadataBase: new URL(BASE),
   openGraph: {
     title: 'HireNova AI — Free ATS Resume Checker',
-    description: 'Free ATS score in seconds. ATS-friendly resume PDF download for ₹49.',
+    description: 'Free ATS score in seconds. ATS-friendly resume PDF download for ₹99.',
     url: BASE,
     siteName: 'HireNova AI',
     type: 'website',
