@@ -145,7 +145,7 @@ function AdEditor({ meta, ad, onChange, storageReady }) {
               <div className="w-20 h-14 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
                 {ad.image
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={ad.image} alt="" className="w-full h-full object-cover" />
+                  ? <img src={ad.image} alt="" className="w-full h-full object-contain" />
                   : <ImageIcon className="w-5 h-5 text-slate-300" />}
               </div>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
