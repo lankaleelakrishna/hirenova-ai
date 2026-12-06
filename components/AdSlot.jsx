@@ -89,8 +89,15 @@ function AdMedia({ src, plate = 'bg-slate-50', logoPad = 'p-[12%]', className = 
   const [natural, setNatural] = useState(null) // { w, h } once loaded
   const [box, setBox] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0) // one retry for a temporary network error
 
-  useEffect(() => { setNatural(null); setFailed(false) }, [src])
+  useEffect(() => { setNatural(null); setFailed(false); setAttempt(0) }, [src])
+
+  const onError = () => {
+    if (attempt === 0) setAttempt(1)
+    else setFailed(true)
+  }
+  const imgSrc = attempt ? `${src}${src.includes('?') ? '&' : '?'}retry=1` : src
 
   // Re-measure when the frame changes size (responsive layouts, admin preview).
   useIsoLayoutEffect(() => {
@@ -110,8 +117,9 @@ function AdMedia({ src, plate = 'bg-slate-50', logoPad = 'p-[12%]', className = 
     const img = imgRef.current
     if (!img || !img.complete) return
     if (img.naturalWidth) setNatural({ w: img.naturalWidth, h: img.naturalHeight })
-    else setFailed(true)
-  }, [src])
+    else onError()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imgSrc])
 
   const showImage = src && !failed
   const fit = natural ? chooseFit(natural.w, natural.h, box?.w, box?.h) : null
@@ -128,13 +136,13 @@ function AdMedia({ src, plate = 'bg-slate-50', logoPad = 'p-[12%]', className = 
             // Soft, blurred copy of the same image fills the empty space so the
             // frame reads as one picture, not a letterboxed attachment.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={src} alt="" aria-hidden="true"
+            <img src={imgSrc} alt="" aria-hidden="true"
               className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60 saturate-150" />
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img ref={imgRef} src={src} alt="" loading="lazy" decoding="async"
+          <img ref={imgRef} src={imgSrc} alt="" loading="lazy" decoding="async"
             onLoad={e => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-            onError={() => setFailed(true)}
+            onError={onError}
             className={`absolute inset-0 w-full h-full transition-[opacity,transform] duration-500 ${fit ? 'opacity-100' : 'opacity-0'} ${imgClass}`} />
         </>
       ) : fallback}
@@ -161,21 +169,23 @@ const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-navy foc
 
 // ─── Placements ──────────────────────────────────────────────────────────────
 
-/** Hero column (200 px, desktop): image-led sponsored card. */
+/** Hero column (200 px at lg, 300 px from xl): the page's featured, image-led sponsored card. */
 function SideAd({ ad }) {
   return (
     <AdLink ad={ad}
-      className={`group flex flex-col h-full bg-white rounded-2xl border border-slate-200/90 overflow-hidden transition-[border-color,box-shadow] duration-200 hover:border-navy/25 hover:shadow-[0_12px_32px_-12px_rgba(11,63,168,0.25)] ${focusRing}`}>
-      <AdMeta brand={ad.brand} className="px-3.5 pt-3 pb-2.5" />
+      className={`group relative flex flex-col h-full bg-white rounded-2xl border border-navy/15 overflow-hidden shadow-[0_24px_60px_-24px_rgba(11,63,168,0.45)] transition-[border-color,box-shadow,transform] duration-200 hover:border-navy/30 hover:shadow-[0_28px_70px_-22px_rgba(11,63,168,0.55)] motion-safe:hover:-translate-y-0.5 ${focusRing}`}>
+      {/* Accent strip marks this as the page's featured placement. */}
+      <span aria-hidden="true" className="h-1 shrink-0 bg-gradient-to-r from-navy via-blue-500 to-sky-400" />
+      <AdMeta brand={ad.brand} className="px-4 pt-3.5 pb-3" />
       {/* Starts at 4:3 and grows into any spare height, so a short ad becomes image-led instead of leaving a gap. */}
       <AdMedia src={ad.image} className="aspect-[4/3] grow border-y border-slate-100" fallback={<BrandPlate ad={ad} />} />
-      <div className="flex flex-col px-3.5 pt-3 pb-3.5">
-        <p className="font-extrabold text-ink text-[15px] leading-[1.3] tracking-tight line-clamp-4 [overflow-wrap:anywhere]">{ad.title}</p>
-        {ad.subtitle && <p className="mt-1.5 text-xs leading-relaxed text-slate-600 line-clamp-3 [overflow-wrap:anywhere]">{ad.subtitle}</p>}
+      <div className="flex flex-col px-4 pt-3.5 pb-4">
+        <p className="font-extrabold text-ink text-[17px] xl:text-lg leading-[1.25] tracking-tight line-clamp-3 [overflow-wrap:anywhere]">{ad.title}</p>
+        {ad.subtitle && <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600 line-clamp-3 [overflow-wrap:anywhere]">{ad.subtitle}</p>}
         <span className="pt-4">
-          <span className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-navy px-3 py-2.5 text-[13px] font-semibold text-white transition-colors group-hover:bg-navy-dark">
+          <span className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white shadow-md shadow-blue-900/20 transition-colors group-hover:bg-navy-dark">
             <span className="truncate">{ad.cta}</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+            <ArrowRight className="w-4 h-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
           </span>
         </span>
       </div>

@@ -170,7 +170,7 @@ function AdEditor({ meta, ad, onChange, storageReady }) {
         <div>
           <p className={label}>Preview</p>
           <div className={`rounded-xl p-4 ${meta.variant === 'compact' ? 'bg-footer-bg' : 'bg-[#eef4ff]'} ${ad.enabled ? '' : 'opacity-50'}`}>
-            <div className={meta.variant === 'side' ? 'w-[200px] mx-auto' : ''}>
+            <div className={meta.variant === 'side' ? 'w-full max-w-[300px] mx-auto' : ''}>
               <AdPreview ad={ad} variant={meta.variant} />
             </div>
           </div>

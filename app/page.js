@@ -179,7 +179,7 @@ export default function HomePage() {
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
 
         {/* ── Hero ──────────────────────────────────────────────────────── */}
-        <section className="pt-28 lg:pt-36 pb-16 lg:pb-20 grid gap-10 lg:grid-cols-[1.25fr_1fr_200px] items-center">
+        <section className="pt-28 lg:pt-36 pb-16 lg:pb-20 grid gap-10 lg:grid-cols-[1.25fr_1fr_200px] xl:grid-cols-[1.2fr_1fr_300px] items-center">
           <div>
             <span className="inline-flex items-center gap-2 bg-blue-100/80 text-ink text-sm font-semibold px-4 py-1.5 rounded-full">
               <Sparkles className="w-4 h-4 text-navy" /> AI-Powered Resume Analysis
