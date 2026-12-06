@@ -1,14 +1,17 @@
-import { buildAtsResume, generateAtsPdf } from '../../lib/atsResume.js'
+import { buildAtsResume } from '../../lib/atsResume.js'
+import { generateAtsLatex } from '../../lib/atsLatex.js'
 import { extractResumeText } from '../../lib/extractText.js'
+import { DEFAULT_TEMPLATE } from '../../lib/templates.js'
 
 /**
- * The paid flow end to end: build the ATS resume, draw the PDF with the given
- * template, then read the PDF back with the site's own extractor.
+ * The paid flow end to end: build the ATS resume, write the LaTeX with the
+ * given template, then read the .tex back with the site's own upload path
+ * (extractResumeText → latexToText), exactly as if the candidate uploaded it.
+ * Real pdfLaTeX/LuaLaTeX compilation is covered by tests/latex/compile.test.js.
  */
-export async function convertAndExtract(text, role, templateId = 'modern') {
+export async function convertAndExtract(text, role, templateId = DEFAULT_TEMPLATE) {
   const model = buildAtsResume(text, role)
-  const doc = await generateAtsPdf(model, templateId)
-  const bytes = Buffer.from(doc.output('arraybuffer'))
-  const extracted = await extractResumeText(new File([bytes], 'converted.pdf'))
-  return { model, bytes, pages: doc.getNumberOfPages(), text: extracted }
+  const { tex, engine } = generateAtsLatex(model, templateId)
+  const extracted = await extractResumeText(new File([tex], 'converted.tex'))
+  return { model, tex, engine, text: extracted }
 }

@@ -25,7 +25,7 @@ export default function PrivacyPage() {
             <h2 className="text-2xl font-bold text-slate-900 mb-3">1. Information We Collect</h2>
             <h3 className="text-lg font-bold text-slate-800 mt-4 mb-2">a) Information You Provide</h3>
             <ul className="list-disc pl-6 space-y-1 text-slate-700">
-              <li>Your resume file (PDF/DOCX) or pasted resume text, and an optional target role</li>
+              <li>Your resume file (PDF, DOCX, TEX or TXT) or pasted resume text, and an optional target role</li>
             </ul>
             <p className="text-slate-700 mt-2">
               <strong>Your resume is processed entirely inside your own browser.</strong> It is read, scored and converted on your device and is never uploaded to or stored on our servers.
@@ -58,7 +58,8 @@ export default function PrivacyPage() {
             <p className="text-slate-700 mb-3">We share minimum necessary data with trusted processors:</p>
             <ul className="list-disc pl-6 space-y-2 text-slate-700">
               <li><strong>Razorpay</strong> — payment processing. Your name and email from the resume may be pre-filled in the Razorpay checkout so you don\'t have to type them.</li>
-              <li><strong>Cloudflare cdnjs</strong> — serves the open-source libraries that read and create PDF files in your browser.</li>
+              <li><strong>Cloudflare cdnjs</strong> — serves the open-source libraries that read PDF and Word files in your browser.</li>
+              <li><strong>Overleaf</strong> (overleaf.com) — only if you click “Open in Overleaf” after payment: your converted resume is sent to Overleaf to create a project there, under Overleaf&apos;s own privacy policy. Downloading the LaTeX or Word file sends nothing anywhere.</li>
               <li><strong>Google Analytics / Search Console</strong> — anonymised traffic analytics (if enabled).</li>
             </ul>
             <p className="text-slate-700 mt-3">

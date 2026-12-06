@@ -3,15 +3,17 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import {
   Upload, Sparkles, CheckCircle2, XCircle, Zap, Gauge, FileText, Loader2, Lightbulb, Target,
-  Lock, Download, ShieldCheck, CreditCard, RotateCcw, PartyPopper, LayoutTemplate, Briefcase, Info, PenLine,
+  Lock, Download, ShieldCheck, CreditCard, RotateCcw, PartyPopper, LayoutTemplate, Briefcase, Info, PenLine, ExternalLink, Code2, Copy,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
-import { extractResumeText, validateResumeFile } from '@/lib/extractText'
+import { extractResumeText, validateResumeFile, ACCEPT_ATTR } from '@/lib/extractText'
 import { analyzeResume } from '@/lib/ats'
 import { analyzeJobDescription, matchResumeToJob, statusText } from '@/lib/jobMatch'
-import { downloadAtsResume, buildAtsResume, getTemplate, TEMPLATES, needsComplexScriptShaping } from '@/lib/atsResume'
+import { buildAtsResume } from '@/lib/atsResume'
+import { downloadAtsLatex, openInOverleaf, generateAtsLatex } from '@/lib/atsLatex'
+import { getTemplate, TEMPLATES, DEFAULT_TEMPLATE } from '@/lib/templates'
 import { downloadAtsDocx } from '@/lib/atsDocx'
 import TemplatePicker from '@/components/TemplatePicker'
 import { payWithRazorpay, checkEntitlement, recoverPayment } from '@/lib/payment'
@@ -55,14 +57,21 @@ export default function ScanPage() {
   const [paymentId, setPaymentId] = useState('')
   const [entitlement, setEntitlement] = useState('') // server-signed proof of a verified payment
   const [downloading, setDownloading] = useState(false)
-  const [template, setTemplate] = useState('modern')
+  const [template, setTemplate] = useState(DEFAULT_TEMPLATE)
   const [accepted, setAccepted] = useState([]) // ids of wording suggestions the user approved
+  const [dragging, setDragging] = useState(false)
 
   // The person's resume in ATS form, used for the template previews.
   const draft = useMemo(() => {
     if (!resumeText) return null
     try { return buildAtsResume(resumeText, jobRole, { acceptedSuggestions: accepted }) } catch { return null }
   }, [resumeText, jobRole, accepted])
+
+  // The LaTeX source of the chosen template (shown after payment).
+  const latex = useMemo(() => {
+    if (!draft || !paymentId) return null
+    try { return generateAtsLatex(draft, template) } catch { return null }
+  }, [draft, template, paymentId])
 
   const saveSession = (patch) => {
     try {
@@ -83,7 +92,8 @@ export default function ScanPage() {
       setJobDescription(saved.jobDescription || '')
       setPaymentId(pid)
       setEntitlement(token || '')
-      if (saved.template) setTemplate(saved.template)
+      // Ids from before the LaTeX catalogue fall back to the default template.
+      if (saved.template) setTemplate(getTemplate(saved.template).id)
       if (Array.isArray(saved.accepted)) setAccepted(saved.accepted)
       setResult(analyzeResume(saved.text, saved.jobRole || ''))
       if ((saved.jobDescription || '').trim().length >= MIN_JD_CHARS) setJobMatch(matchResumeToJob(saved.text, analyzeJobDescription(saved.jobDescription)))
@@ -107,14 +117,28 @@ export default function ScanPage() {
 
   const handleFile = async (f) => {
     if (!f) return
-    const check = await validateResumeFile(f)
-    if (!check.ok) return toast.error(check.error)
-    setFile(f)
+    try {
+      const check = await validateResumeFile(f)
+      if (!check.ok) return toast.error(check.error)
+      setFile(f)
+    } catch {
+      toast.error('We could not open this file. Please try again or choose another file.')
+    }
+  }
+
+  const onFileInput = (e) => {
+    const f = e.target.files?.[0]
+    // Clear the input so choosing the same file again (e.g. after fixing it) still fires onChange.
+    e.target.value = ''
+    handleFile(f)
   }
 
   const onDrop = (e) => {
     e.preventDefault()
-    if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0])
+    setDragging(false)
+    const f = e.dataTransfer.files?.[0]
+    if (f) handleFile(f)
+    else toast.error('Please drop a file (PDF, DOCX, TEX or TXT).')
   }
 
   const scan = async () => {
@@ -147,18 +171,40 @@ export default function ScanPage() {
     }
   }
 
-  const download = async (format = 'pdf', text = resumeText, templateId = template, pid = paymentId) => {
+  // format: 'tex' (LaTeX source, or a .zip with fonts for Telugu), 'overleaf' or 'docx'
+  const download = async (format = 'tex', text = resumeText, templateId = template, pid = paymentId) => {
     if (!pid) return toast.error('Please complete the payment first.')
     setDownloading(true)
     try {
       const opts = { acceptedSuggestions: accepted }
-      if (format === 'docx') await downloadAtsDocx(text, jobRole, templateId, opts)
-      else await downloadAtsResume(text, jobRole, templateId, opts)
-      toast.success(`Your resume (${getTemplate(templateId).name}, ${format === 'docx' ? 'Word' : 'PDF'}) has been downloaded`)
+      const name = getTemplate(templateId).name
+      if (format === 'docx') {
+        await downloadAtsDocx(text, jobRole, templateId, opts)
+        toast.success(`Your resume (${name}, Word) has been downloaded`)
+      } else if (format === 'overleaf') {
+        const out = await openInOverleaf(text, jobRole, templateId, opts)
+        if (out.uploadZip) toast.success('Downloaded a .zip with your resume and its fonts. In Overleaf choose New Project → Upload Project and pick this .zip.', { duration: 10000 })
+        else toast.success(`Opening Overleaf — click Recompile to get your PDF${out.engine === 'lualatex' ? ' (compiler: LuaLaTeX)' : ''}.`)
+      } else {
+        const out = await downloadAtsLatex(text, jobRole, templateId, opts)
+        toast.success(out.bundle
+          ? `Your resume (${name}) has been downloaded as a .zip: main.tex plus the fonts it needs. Compile with LuaLaTeX.`
+          : `Your resume (${name}, LaTeX) has been downloaded. Compile with ${out.engine === 'lualatex' ? 'LuaLaTeX' : 'pdfLaTeX'}, or open it in Overleaf.`)
+      }
     } catch (e) {
       toast.error(e.message || 'Could not create the file. Please try again.')
     } finally {
       setDownloading(false)
+    }
+  }
+
+  const copyLatex = async () => {
+    if (!latex) return
+    try {
+      await navigator.clipboard.writeText(latex.tex)
+      toast.success('LaTeX source copied')
+    } catch {
+      toast.error('Could not copy — select the text and copy it manually.')
     }
   }
 
@@ -168,7 +214,7 @@ export default function ScanPage() {
     setEntitlement(token || '')
     saveSession({ text: resumeText, jobRole, jobDescription, paymentId: id, token: token || null, template, accepted })
     toast.success('Payment confirmed! Preparing your resume...')
-    await download('pdf', resumeText, template, id)
+    await download('tex', resumeText, template, id)
   }
 
   const buy = async () => {
@@ -184,7 +230,7 @@ export default function ScanPage() {
       const verified = await payWithRazorpay({
         name: draft?.name || '',
         email: draft?.contact.find((c) => c.includes('@')) || '',
-        description: 'ATS-friendly resume (PDF)',
+        description: 'ATS-friendly resume (LaTeX + Word)',
         onFailedAttempt: (msg) => toast.error(msg),
       })
       await onPaymentSuccess(verified)
@@ -214,7 +260,6 @@ export default function ScanPage() {
     setAccepted(next)
     if (paymentId) saveSession({ accepted: next })
   }
-  const complexScript = needsComplexScriptShaping(resumeText)
 
   const scoreColor = (s) => (s >= 80 ? 'text-green-500' : s >= 65 ? 'text-amber-500' : s >= 45 ? 'text-orange-500' : 'text-red-500')
   const scoreRing = (s) => (s >= 80 ? 'from-green-400 to-emerald-500' : s >= 65 ? 'from-amber-400 to-yellow-500' : s >= 45 ? 'from-orange-400 to-red-400' : 'from-red-500 to-rose-600')
@@ -280,33 +325,36 @@ export default function ScanPage() {
             />
 
             {activeTab === 'upload' && (
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={onDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all ${file ? 'border-green-400 bg-green-50' : 'border-slate-300 hover:border-blue-400 hover:bg-blue-50/40'}`}
-              >
-                {file ? (
-                  <>
-                    <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
-                    <p className="font-semibold text-slate-900">{file.name}</p>
-                    <p className="text-xs text-slate-500 mt-1">{(file.size / 1024).toFixed(1)} KB · Click to change</p>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-                    <p className="font-semibold text-slate-900">Drop your resume here, or click to browse</p>
-                    <p className="text-xs text-slate-500 mt-1">PDF or DOCX · Max 10 MB</p>
-                  </>
-                )}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  className="hidden"
-                  onChange={(e) => handleFile(e.target.files?.[0])}
-                />
-              </div>
+              <>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Upload your resume"
+                  onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dragging) setDragging(true) }}
+                  onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
+                  onDrop={onDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click() } }}
+                  className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 ${
+                    dragging ? 'border-blue-500 bg-blue-50' : file ? 'border-green-400 bg-green-50' : 'border-slate-300 hover:border-blue-400 hover:bg-blue-50/40'}`}
+                >
+                  {file ? (
+                    <>
+                      <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
+                      <p className="font-semibold text-slate-900 break-all">{file.name}</p>
+                      <p className="text-xs text-slate-500 mt-1">{(file.size / 1024).toFixed(1)} KB · Click to change</p>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-12 h-12 text-slate-400 mx-auto mb-3" />
+                      <p className="font-semibold text-slate-900">{dragging ? 'Drop it here' : 'Drop your resume here, or click to browse'}</p>
+                      <p className="text-xs text-slate-500 mt-1">PDF, Word (.docx), LaTeX (.tex) or TXT · Max 10 MB</p>
+                    </>
+                  )}
+                </div>
+                {/* Outside the drop zone so its click does not bubble back into the zone's onClick. */}
+                <input ref={fileInputRef} type="file" accept={ACCEPT_ATTR} className="hidden" onChange={onFileInput} />
+              </>
             )}
 
             {activeTab === 'paste' && (
@@ -459,11 +507,11 @@ export default function ScanPage() {
               <Sparkles className="w-12 h-12 mx-auto mb-3 opacity-90" />
               <h3 className="text-2xl md:text-3xl font-black mb-2">Convert to an ATS-friendly resume</h3>
               <p className="text-white/90 mb-5 max-w-xl mx-auto text-sm md:text-base">
-                We restructure your own content into a clean, single-column ATS format: standard headings, plain-text contact details and tidy bullet points. Nothing is invented — wording changes are only the suggestions you tick above. Download as PDF or Word right after payment.
+                We restructure your own content into a clean, single-column ATS format: standard headings, plain-text contact details and tidy bullet points. Nothing is invented — wording changes are only the suggestions you tick above. Download it as LaTeX (open in Overleaf for a PDF in one click) or Word right after payment.
               </p>
               <div className="text-left bg-white/5 border border-white/10 rounded-2xl p-4 md:p-5 mb-6">
                 <p className="flex items-center gap-2 font-bold mb-1"><LayoutTemplate className="w-5 h-5" /> Choose from {TEMPLATES.length} templates</p>
-                <p className="text-white/70 text-xs mb-4">All templates are single-column and ATS-safe. After payment you can download in any template at no extra cost.</p>
+                <p className="text-white/70 text-xs mb-4">Every template is a single-column, ATS-safe LaTeX document that compiles on Overleaf or any TeX installation. After payment you can download any template at no extra cost.</p>
                 <TemplatePicker value={template} onChange={setTemplate} resume={draft} dark />
               </div>
               <div className="flex items-end justify-center gap-2 mb-5">
@@ -476,7 +524,7 @@ export default function ScanPage() {
                 className="inline-flex items-center gap-2 bg-white text-slate-900 font-black text-base md:text-lg px-8 py-4 rounded-full hover:scale-105 transition-transform shadow-xl disabled:opacity-70 disabled:hover:scale-100"
               >
                 {paying || downloading
-                  ? <><Loader2 className="w-5 h-5 animate-spin" /> {downloading ? 'Preparing PDF...' : 'Opening payment...'}</>
+                  ? <><Loader2 className="w-5 h-5 animate-spin" /> {downloading ? 'Preparing your resume...' : 'Opening payment...'}</>
                   : <><CreditCard className="w-5 h-5" /> Pay ₹{PRICE_INR} & Download</>}
               </button>
               <p className="text-white/75 text-xs mt-3 inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" /> Secure payment by Razorpay · UPI · Cards · Netbanking · Wallets</p>
@@ -495,36 +543,59 @@ export default function ScanPage() {
             <div className="bg-green-50 border-2 border-green-200 rounded-3xl p-8 text-center mb-6">
               <ShieldCheck className="w-12 h-12 text-green-600 mx-auto mb-3" />
               <h3 className="text-2xl font-black text-slate-900 mb-1 inline-flex items-center gap-2">Payment successful <PartyPopper className="w-6 h-6 text-amber-500" /></h3>
-              <p className="text-slate-600 text-sm mb-1">Your ATS-friendly resume has been downloaded.</p>
+              <p className="text-slate-600 text-sm mb-1">Your ATS-friendly LaTeX resume has been downloaded.</p>
               <p className="text-slate-400 text-xs mb-6">Payment ID: {paymentId}{entitlement ? ' · verified' : ''}</p>
-              {complexScript && (
+              {latex && latex.fonts.length > 0 && (
                 <p className="text-left text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 mb-5 flex gap-2">
                   <Info className="w-4 h-4 shrink-0" />
-                  Your resume contains Telugu, Hindi or another script whose letters join together. All your text is kept in the PDF, but some joined letters may display imperfectly there. The Word (.docx) version displays them correctly — we recommend it.
+                  Your resume contains Telugu text. Its font is not part of standard LaTeX installations, so the download is a .zip with main.tex and a fonts/ folder. Compile it with LuaLaTeX (in Overleaf: New Project → Upload Project, then Menu → Compiler → LuaLaTeX). The Word version also displays it correctly.
+                </p>
+              )}
+              {latex && latex.fonts.length === 0 && latex.engine === 'lualatex' && (
+                <p className="text-left text-xs bg-sky-50 border border-sky-200 text-sky-900 rounded-xl p-3 mb-5 flex gap-2">
+                  <Info className="w-4 h-4 shrink-0" />
+                  Your resume uses characters (such as ₹ or an Indian script) that need the LuaLaTeX compiler. “Open in Overleaf” sets this for you; elsewhere run lualatex instead of pdflatex.
                 </p>
               )}
               <div className="text-left bg-white border border-green-100 rounded-2xl p-4 md:p-5 mb-5">
                 <p className="flex items-center gap-2 font-bold text-slate-900 mb-1"><LayoutTemplate className="w-5 h-5 text-navy" /> Try another template</p>
-                <p className="text-slate-500 text-xs mb-4">Included in your payment. Pick any design and download it.</p>
+                <p className="text-slate-500 text-xs mb-4">Included in your payment. Pick any of the {TEMPLATES.length} designs and download it.</p>
                 <TemplatePicker value={template} onChange={(id) => { setTemplate(id); saveSession({ template: id }) }} resume={draft} />
               </div>
               <div className="flex flex-wrap justify-center gap-3">
                 <button
-                  onClick={() => download('pdf')}
+                  onClick={() => download('tex')}
                   disabled={downloading}
                   className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-bold px-7 py-3.5 rounded-full transition-all disabled:opacity-70"
                 >
-                  {downloading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />} Download {getTemplate(template).name} PDF
+                  {downloading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />} Download {getTemplate(template).name} (LaTeX)
+                </button>
+                <button
+                  onClick={() => download('overleaf')}
+                  disabled={downloading}
+                  title="Opens your resume as a new project on overleaf.com, where it compiles to PDF"
+                  className="inline-flex items-center gap-2 bg-white border-2 border-green-600 text-green-700 hover:bg-green-50 font-bold px-7 py-3 rounded-full transition-all disabled:opacity-70"
+                >
+                  <ExternalLink className="w-5 h-5" /> Open in Overleaf
                 </button>
                 <button
                   onClick={() => download('docx')}
                   disabled={downloading}
-                  className="inline-flex items-center gap-2 bg-white border-2 border-green-600 text-green-700 hover:bg-green-50 font-bold px-7 py-3 rounded-full transition-all disabled:opacity-70"
+                  className="inline-flex items-center gap-2 bg-white border-2 border-slate-300 text-slate-700 hover:bg-slate-50 font-bold px-7 py-3 rounded-full transition-all disabled:opacity-70"
                 >
                   <FileText className="w-5 h-5" /> Word (.docx)
                 </button>
               </div>
-              <p className="text-slate-500 text-xs mt-4">Tip: open the PDF and check every detail before you send it to employers.</p>
+              <p className="text-slate-500 text-xs mt-4">“Open in Overleaf” sends your resume to overleaf.com (a free online LaTeX editor) to compile it into a PDF. Check every detail before you send it to employers.</p>
+              {latex && (
+                <details className="text-left mt-5 bg-white border border-green-100 rounded-2xl p-4">
+                  <summary className="cursor-pointer font-bold text-slate-900 text-sm inline-flex items-center gap-2"><Code2 className="w-4 h-4 text-navy" /> View LaTeX source ({latex.engine === 'pdflatex' ? 'pdfLaTeX' : 'LuaLaTeX'})</summary>
+                  <div className="mt-3 flex justify-end">
+                    <button type="button" onClick={copyLatex} className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy hover:underline"><Copy className="w-3.5 h-3.5" /> Copy</button>
+                  </div>
+                  <pre className="mt-2 max-h-96 overflow-auto text-[11px] leading-relaxed bg-slate-950 text-slate-100 rounded-xl p-4 whitespace-pre">{latex.tex}</pre>
+                </details>
+              )}
             </div>
           )}
 
@@ -603,9 +674,9 @@ export default function ScanPage() {
           <h2 className="text-center text-3xl md:text-4xl font-black text-slate-900 mb-10">How it works</h2>
           <div className="grid md:grid-cols-3 gap-6">
             {[
-              { icon: Upload, t: '1. Upload', d: 'Upload your resume (PDF or DOCX) or paste the text.' },
+              { icon: Upload, t: '1. Upload', d: 'Upload your resume (PDF, Word, LaTeX or TXT) or paste the text.' },
               { icon: Gauge, t: '2. Get your ATS score', d: 'See your score out of 100, what is working, and exactly what to fix — free.' },
-              { icon: Download, t: `3. Pay ₹${PRICE_INR} & download`, d: 'Convert it to an ATS-friendly format and download the PDF instantly after payment.' },
+              { icon: Download, t: `3. Pay ₹${PRICE_INR} & download`, d: `Pick one of ${TEMPLATES.length} ATS-friendly LaTeX templates and download it instantly — edit it in Overleaf or any LaTeX editor.` },
             ].map((s) => (
               <div key={s.t} className="bg-white border border-slate-200 rounded-2xl p-6 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-navy flex items-center justify-center mx-auto mb-4">

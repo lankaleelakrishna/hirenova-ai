@@ -5,7 +5,9 @@
 // `window` the way the CDN scripts would.
 import { vi } from 'vitest'
 import { createRequire } from 'module'
-import { jsPDF } from 'jspdf'
+// jsPDF (used by tests/fixtures/render.js to build input PDFs) must be loaded
+// before `window` exists below, or it picks its browser build and fails in Node.
+import 'jspdf'
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.js'
 import mammoth from 'mammoth'
 import fs from 'fs'
@@ -20,13 +22,11 @@ vi.mock('../../lib/loadScript.js', () => ({
     pdfjs: 'pdfjs-dist (devDependency)',
     pdfjsWorker: require.resolve('pdfjs-dist/legacy/build/pdf.worker.js'),
     mammoth: 'mammoth (devDependency)',
-    jspdf: 'jspdf (devDependency)',
     razorpay: 'not used in tests',
   },
 }))
 
 globalThis.window = globalThis.window || {}
-window.jspdf = { jsPDF }
 window.pdfjsLib = pdfjsLib
 // Browser build of mammoth accepts { arrayBuffer }; the Node build wants { buffer }.
 // Same parsing code underneath — this only adapts the input argument.

@@ -29,7 +29,7 @@ export default function TermsPage() {
             </p>
             <ul className="list-disc pl-6 space-y-1 text-slate-700">
               <li>A free ATS score with recommendations for your resume</li>
-              <li>A paid conversion of your resume into an ATS-friendly format, downloaded instantly as a PDF after successful payment</li>
+              <li>A paid conversion of your resume into an ATS-friendly format, downloaded instantly as a LaTeX (.tex) file and a Word (.docx) file after successful payment</li>
             </ul>
           </section>
 
