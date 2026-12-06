@@ -28,7 +28,7 @@ export default function PrivacyPage() {
               <li>Your resume file (PDF, DOCX, TEX or TXT) or pasted resume text, and an optional target role</li>
             </ul>
             <p className="text-slate-700 mt-2">
-              <strong>Your resume is processed entirely inside your own browser.</strong> It is read, scored and converted on your device and is never uploaded to or stored on our servers.
+              <strong>Your resume is read, scored and converted inside your own browser.</strong> It is not stored on our servers. The only exception is the optional &ldquo;Improve with AI&rdquo; button: if you click it, the text of your resume (and any job description you pasted) passes through our server to Google Gemini to be rewritten, and the result is sent back to your browser. We do not store or log it.
             </p>
             <h3 className="text-lg font-bold text-slate-800 mt-4 mb-2">b) Payment Information</h3>
             <p className="text-slate-700">
@@ -60,6 +60,7 @@ export default function PrivacyPage() {
               <li><strong>Razorpay</strong> — payment processing. Your name and email from the resume may be pre-filled in the Razorpay checkout so you don\'t have to type them.</li>
               <li><strong>Cloudflare cdnjs</strong> — serves the open-source libraries that read PDF and Word files in your browser.</li>
               <li><strong>Overleaf</strong> (overleaf.com) — only if you click “Open in Overleaf” after payment: your converted resume is sent to Overleaf to create a project there, under Overleaf&apos;s own privacy policy. Downloading the LaTeX or Word file sends nothing anywhere.</li>
+              <li><strong>Google Gemini</strong> (Google&apos;s AI service) — only if you click &ldquo;Improve with AI&rdquo;: the text of your resume and any job description you pasted are sent to Google to rewrite your resume, under Google&apos;s Gemini API terms. We do not store this text.</li>
               <li><strong>Google Analytics / Search Console</strong> — anonymised traffic analytics (if enabled).</li>
             </ul>
             <p className="text-slate-700 mt-3">
@@ -92,7 +93,7 @@ export default function PrivacyPage() {
           <section className="mb-8">
             <h2 className="text-2xl font-bold text-slate-900 mb-3">6. Data Security</h2>
             <p className="text-slate-700">
-              All data is transmitted over HTTPS / TLS. Resume files are never sent to our servers. We conduct regular security reviews.
+              All data is transmitted over HTTPS / TLS. Resume files are never uploaded or stored; resume text leaves your browser only if you choose &ldquo;Improve with AI&rdquo;, and then only to Google Gemini, without being stored. We conduct regular security reviews.
             </p>
           </section>
 

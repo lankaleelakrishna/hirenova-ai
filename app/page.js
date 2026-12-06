@@ -75,7 +75,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Is my data safe?',
-    a: 'Your resume is read and converted inside your own browser. It is not uploaded to or stored on our servers. Payments are handled securely by Razorpay.',
+    a: 'Your resume is read, scored and converted inside your own browser and is not stored on our servers. Only if you choose “Improve with AI” is its text sent to Google Gemini to rewrite it, and it is not stored. Payments are handled securely by Razorpay.',
   },
 ]
 

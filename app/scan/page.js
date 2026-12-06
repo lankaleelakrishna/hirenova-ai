@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import {
   Upload, Sparkles, CheckCircle2, XCircle, Zap, Gauge, FileText, Loader2, Lightbulb, Target,
   Lock, Download, ShieldCheck, CreditCard, RotateCcw, PartyPopper, LayoutTemplate, Briefcase, Info, PenLine, ExternalLink, Code2, Copy,
+  WandSparkles, TrendingUp, ArrowRight,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import Navbar from '@/components/Navbar'
@@ -61,11 +62,21 @@ export default function ScanPage() {
   const [accepted, setAccepted] = useState([]) // ids of wording suggestions the user approved
   const [dragging, setDragging] = useState(false)
 
+  // Optional AI improvement (Google Gemini, via /api/ai/improve). The improved
+  // text is checked against the original on the server so no facts are added.
+  const [aiText, setAiText] = useState('')
+  const [aiStats, setAiStats] = useState(null)
+  const [improving, setImproving] = useState(false)
+  const [useAi, setUseAi] = useState(true)
+  // The version that is previewed, paid for and downloaded.
+  const activeText = useAi && aiText ? aiText : resumeText
+  const aiResult = useMemo(() => (aiText ? analyzeResume(aiText, jobRole) : null), [aiText, jobRole])
+
   // The person's resume in ATS form, used for the template previews.
   const draft = useMemo(() => {
-    if (!resumeText) return null
-    try { return buildAtsResume(resumeText, jobRole, { acceptedSuggestions: accepted }) } catch { return null }
-  }, [resumeText, jobRole, accepted])
+    if (!activeText) return null
+    try { return buildAtsResume(activeText, jobRole, { acceptedSuggestions: accepted }) } catch { return null }
+  }, [activeText, jobRole, accepted])
 
   // The LaTeX source of the chosen template (shown after payment).
   const latex = useMemo(() => {
@@ -151,6 +162,9 @@ export default function ScanPage() {
     setPaymentId('')
     setEntitlement('')
     setAccepted([])
+    setAiText('')
+    setAiStats(null)
+    setUseAi(true)
     try { sessionStorage.removeItem(PAID_KEY) } catch {}
     try {
       let text = activeTab === 'paste' ? pastedText.trim() : await extractResumeText(file)
@@ -172,7 +186,7 @@ export default function ScanPage() {
   }
 
   // format: 'tex' (LaTeX source, or a .zip with fonts for Telugu), 'overleaf' or 'docx'
-  const download = async (format = 'tex', text = resumeText, templateId = template, pid = paymentId) => {
+  const download = async (format = 'tex', text = activeText, templateId = template, pid = paymentId) => {
     if (!pid) return toast.error('Please complete the payment first.')
     setDownloading(true)
     try {
@@ -212,9 +226,9 @@ export default function ScanPage() {
   const onPaymentSuccess = async ({ paymentId: id, token }) => {
     setPaymentId(id)
     setEntitlement(token || '')
-    saveSession({ text: resumeText, jobRole, jobDescription, paymentId: id, token: token || null, template, accepted })
+    saveSession({ text: activeText, jobRole, jobDescription, paymentId: id, token: token || null, template, accepted })
     toast.success('Payment confirmed! Preparing your resume...')
-    await download('tex', resumeText, template, id)
+    await download('tex', activeText, template, id)
   }
 
   const buy = async () => {
@@ -251,8 +265,38 @@ export default function ScanPage() {
     setPaymentId('')
     setEntitlement('')
     setAccepted([])
+    setAiText('')
+    setAiStats(null)
+    setUseAi(true)
     try { sessionStorage.removeItem(PAID_KEY) } catch {}
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const improveWithAi = async () => {
+    if (!resumeText || improving) return
+    setImproving(true)
+    try {
+      const res = await fetch('/api/ai/improve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: resumeText, jobRole, jobDescription }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.text) throw new Error(data.error || 'AI improvement failed. Please try again.')
+      const before = result?.ats_score ?? analyzeResume(resumeText, jobRole).ats_score
+      const after = analyzeResume(data.text, jobRole).ats_score
+      setAiText(data.text)
+      setAiStats(data.stats || null)
+      setAccepted([])
+      setUseAi(after > before)
+      if (after > before) toast.success(`AI improved your ATS score: ${before} → ${after}`)
+      else toast('AI could not raise the score this time, so your original version is kept.')
+      setTimeout(() => document.getElementById('ai-boost')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+    } catch (e) {
+      toast.error(e.message || 'AI improvement failed. Please try again.')
+    } finally {
+      setImproving(false)
+    }
   }
 
   const toggleSuggestion = (id) => {
@@ -376,7 +420,7 @@ export default function ScanPage() {
             </button>
 
             <p className="text-center text-xs text-slate-400 mt-3 flex items-center justify-center gap-1.5">
-              <Lock className="w-3 h-3" /> Your resume is processed in your browser and never uploaded to our servers.
+              <Lock className="w-3 h-3" /> Your resume is scored in your browser. It is sent to Google Gemini only if you choose “Improve with AI”.
             </p>
           </div>
         </section>
@@ -432,6 +476,101 @@ export default function ScanPage() {
               This score shows how easily ATS software can read your resume. It does not predict whether you will be shortlisted or hired, and personal details (age, gender, religion, marital status, photo) are never used.
             </p>
           </div>
+
+          {/* AI boost — optional; sends the resume to Google Gemini only when clicked */}
+          {!paymentId && (
+            <div id="ai-boost" className="scroll-mt-24 bg-white border-2 border-blue-200 rounded-3xl p-6 md:p-8 mb-6 shadow-sm">
+              {!aiText ? (
+                <>
+                  <div className="flex flex-col md:flex-row md:items-center gap-5">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-400 to-navy flex items-center justify-center shrink-0"><WandSparkles className="w-7 h-7 text-white" /></div>
+                    <div className="flex-1">
+                      <h3 className="text-xl font-black text-slate-900">Boost your ATS score with AI</h3>
+                      <p className="text-sm text-slate-600 mt-1">
+                        AI rewrites your resume with standard headings, clear bullet points that start with action verbs and a professional summary{jobDescription.trim().length >= MIN_JD_CHARS ? ', using the wording of the job description you pasted where your resume already shows it' : ''}. It uses only facts that are already in your resume.
+                      </p>
+                    </div>
+                    <button onClick={improveWithAi} disabled={improving}
+                      className="inline-flex items-center justify-center gap-2 bg-navy hover:bg-navy-dark text-white font-bold px-6 py-3.5 rounded-full shadow-lg shadow-blue-900/20 transition-colors disabled:opacity-70 shrink-0">
+                      {improving ? <><Loader2 className="w-5 h-5 animate-spin" /> Improving… (about 20 s)</> : <><Sparkles className="w-5 h-5" /> Improve with AI — free</>}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-4 flex gap-1.5">
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-px" />
+                    When you click, the text of your resume{jobDescription.trim() ? ' and the job description' : ''} is sent to Google Gemini to rewrite it. HireNova does not store it.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 mb-4">
+                    <WandSparkles className="w-6 h-6 text-navy" />
+                    <h3 className="text-xl font-black text-slate-900">Your AI-improved resume</h3>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 mb-5">
+                    <div className="text-center">
+                      <p className="text-[11px] font-bold tracking-widest text-slate-500 uppercase">Original</p>
+                      <p className={`text-4xl font-black ${scoreColor(result.ats_score)}`}>{result.ats_score}</p>
+                    </div>
+                    <ArrowRight className="w-6 h-6 text-slate-400" />
+                    <div className="text-center">
+                      <p className="text-[11px] font-bold tracking-widest text-slate-500 uppercase">AI-improved</p>
+                      <p className={`text-4xl font-black ${scoreColor(aiResult.ats_score)}`}>{aiResult.ats_score}</p>
+                    </div>
+                    {aiResult.ats_score > result.ats_score && (
+                      <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-800 text-sm font-bold px-3 py-1.5 rounded-full">
+                        <TrendingUp className="w-4 h-4" /> +{aiResult.ats_score - result.ats_score} points
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-x-8 gap-y-1.5 mb-5">
+                    {Object.entries(BREAKDOWN_LABELS).map(([k, [label, max]]) => {
+                      const a = Math.max(0, result.breakdown[k] || 0)
+                      const b = Math.max(0, aiResult.breakdown[k] || 0)
+                      return (
+                        <div key={k} className="flex justify-between text-xs">
+                          <span className="text-slate-600">{label}</span>
+                          <span className={b > a ? 'font-bold text-green-700' : 'text-slate-500'}>{a} → {b} / {max}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3 mb-4">
+                    {[[true, 'Use the AI-improved version', `ATS score ${aiResult.ats_score}`], [false, 'Use my original version', `ATS score ${result.ats_score}`]].map(([val, title, sub]) => (
+                      <label key={title} className={`flex gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-colors ${useAi === val ? 'border-navy bg-blue-50/60' : 'border-slate-200 hover:border-slate-300'}`}>
+                        <input type="radio" name="resume-version" className="mt-1 accent-blue-700" checked={useAi === val} onChange={() => { setUseAi(val); setAccepted([]) }} />
+                        <span>
+                          <span className="block font-bold text-slate-900 text-sm">{title}</span>
+                          <span className="block text-xs text-slate-500">{sub}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {aiStats && (
+                    <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl p-3 mb-3 flex gap-2">
+                      <ShieldCheck className="w-4 h-4 text-green-600 shrink-0" />
+                      <span>
+                        Checked against your original resume: {aiStats.bulletsRewritten} point{aiStats.bulletsRewritten === 1 ? '' : 's'} rewritten
+                        {aiStats.bulletsReverted ? `, ${aiStats.bulletsReverted} kept in your own words because the AI changed a fact` : ''}
+                        {aiStats.skillsDropped?.length ? `, skills not in your resume removed (${aiStats.skillsDropped.slice(0, 5).join(', ')})` : ''}
+                        {aiStats.sectionsKeptOriginal?.length ? `, kept as you wrote it: ${aiStats.sectionsKeptOriginal.join(', ')}` : ''}.
+                        {' '}Your name and contact details are never changed.
+                      </span>
+                    </p>
+                  )}
+                  <details className="mb-3">
+                    <summary className="cursor-pointer text-sm font-semibold text-navy">Preview the improved resume text</summary>
+                    <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800">{aiText}</pre>
+                  </details>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[11px] text-slate-500 flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px" /> Review every line before you send it to employers.</p>
+                    <button onClick={improveWithAi} disabled={improving} className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy hover:underline disabled:opacity-60">
+                      {improving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Improve again
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Job Match — only when a job description was supplied */}
           {jobMatch && (
@@ -505,9 +644,12 @@ export default function ScanPage() {
           {!paymentId ? (
             <div className="bg-gradient-to-br from-navy via-[#0a2a78] to-[#081f5c] rounded-3xl p-8 md:p-10 text-center text-white relative overflow-hidden shadow-2xl mb-6">
               <Sparkles className="w-12 h-12 mx-auto mb-3 opacity-90" />
-              <h3 className="text-2xl md:text-3xl font-black mb-2">Convert to an ATS-friendly resume</h3>
+              <h3 className="text-2xl md:text-3xl font-black mb-2">{useAi && aiText ? 'Download your AI-improved resume' : 'Convert to an ATS-friendly resume'}</h3>
               <p className="text-white/90 mb-5 max-w-xl mx-auto text-sm md:text-base">
-                We restructure your own content into a clean, single-column ATS format: standard headings, plain-text contact details and tidy bullet points. Nothing is invented — wording changes are only the suggestions you tick above. Download it as LaTeX (open in Overleaf for a PDF in one click) or Word right after payment.
+                {useAi && aiText
+                  ? `Your download uses the AI-improved version (ATS score ${aiResult?.ats_score}), laid out in a clean, single-column ATS format. It contains only facts from your own resume.`
+                  : 'We restructure your own content into a clean, single-column ATS format: standard headings, plain-text contact details and tidy bullet points. Nothing is invented — wording changes are only the suggestions you tick above.'}
+                {' '}Download it as LaTeX (open in Overleaf for a PDF in one click) or Word right after payment.
               </p>
               <div className="text-left bg-white/5 border border-white/10 rounded-2xl p-4 md:p-5 mb-6">
                 <p className="flex items-center gap-2 font-bold mb-1"><LayoutTemplate className="w-5 h-5" /> Choose from {TEMPLATES.length} templates</p>
