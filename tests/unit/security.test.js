@@ -46,13 +46,13 @@ describe('entitlement tokens', () => {
 describe('payment routes', () => {
   it('order: amount is fixed by the server, whatever the client sends', async () => {
     const calls = []
-    vi.stubGlobal('fetch', vi.fn(async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ id: 'order_T1', amount: 4900, currency: 'INR' }), { status: 200 }) }))
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ id: 'order_T1', amount: 9900, currency: 'INR' }), { status: 200 }) }))
     const { POST } = await import('../../app/api/payment/order/route.js')
     const res = await POST(req('/api/payment/order', { amount: 1 }))
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ orderId: 'order_T1', amount: 4900 })
+    expect(await res.json()).toMatchObject({ orderId: 'order_T1', amount: 9900 })
     expect(calls[0].url).toBe('https://api.razorpay.com/v1/orders')
-    expect(calls[0].body.amount).toBe(4900)
+    expect(calls[0].body.amount).toBe(9900)
     vi.unstubAllGlobals()
   })
   it('order: 503 when the Key Secret is not configured (no silent fallback to unverified payments)', async () => {
@@ -80,9 +80,9 @@ describe('payment routes', () => {
   })
   it('recover: accepts only captured payments of the right amount', async () => {
     const payments = {
-      pay_GOOD001: { id: 'pay_GOOD001', status: 'captured', amount: 4900, currency: 'INR', order_id: null },
+      pay_GOOD001: { id: 'pay_GOOD001', status: 'captured', amount: 9900, currency: 'INR', order_id: null },
       pay_LOW0001: { id: 'pay_LOW0001', status: 'captured', amount: 100, currency: 'INR' },
-      pay_FAIL001: { id: 'pay_FAIL001', status: 'failed', amount: 4900, currency: 'INR' },
+      pay_FAIL001: { id: 'pay_FAIL001', status: 'failed', amount: 9900, currency: 'INR' },
     }
     vi.stubGlobal('fetch', vi.fn(async (url) => {
       const id = url.split('/').pop()

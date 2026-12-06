@@ -7,16 +7,8 @@ Everything runs in the user's browser.
 
 1. **Upload** a resume (PDF, Word `.docx`, LaTeX `.tex` or plain `.txt`) or paste the text on `/scan`, with an optional target role.
 2. **ATS score (free).** The resume is read in the browser and scored out of 100. The user sees a breakdown, strengths, weaknesses, recommendations and missing keywords.
-3. **Convert (paid).** The user picks one of **224 LaTeX templates** and clicks **Pay ₹49 & Download**, which opens Razorpay Checkout.
-4. **Download.** When the payment succeeds, the resume is converted into a clean, single-column ATS-friendly **LaTeX** file and downloaded automatically. On the same page the user can switch templates, **Open in Overleaf** (compiles to PDF in one click), download a Word version, or view/copy the LaTeX source.
-
-## LaTeX templates
-
-`lib/templates.js` generates the catalogue: 14 layouts × 16 colour palettes = 224 templates, with 12 TeX fonts rotated across them. Every template is ATS-safe: one column, no tables/images/icons, standard headings, no hyphenation, and `\pdfgentounicode` so the compiled PDF copies and parses as the original words.
-
-- Latin text compiles with **pdfLaTeX**. Resumes with ₹ or an Indian script compile with **LuaLaTeX** (the `.tex` says so in its first lines, and "Open in Overleaf" sets the compiler).
-- Hindi, Bengali, Punjabi, Gujarati, Oriya, Tamil and Malayalam use GNU FreeSerif, which ships with TeX Live and Overleaf. **Telugu** is not in TeX Live, so those resumes download as a `.zip` (`main.tex` + `fonts/NotoSansTelugu-*.ttf` from `public/fonts`). Kannada has no bundled font yet: its text is kept in the source, with a comment explaining how to add a font.
-- `.tex` **uploads** are read by `lib/latexText.js`, which understands plain `article` resumes, Jake's résumé, moderncv, awesome-cv and this site's own output.
+3. **Convert (paid).** The user clicks **Pay ₹99 & Download**, which opens Razorpay Checkout.
+4. **Download.** When the payment succeeds, the resume is converted into a clean, single-column ATS-friendly PDF and downloaded automatically. A **Download again** button stays available for the rest of the browser session.
 
 ## Setup
 
