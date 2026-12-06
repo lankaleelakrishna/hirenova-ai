@@ -19,14 +19,14 @@ const FEATURES = [
   { icon: Target, title: 'Free ATS Scan', desc: 'Instant score out of 100' },
   { icon: Search, title: 'Keyword Check', desc: 'Find missing keywords' },
   { icon: LayoutTemplate, title: 'ATS-Friendly Format', desc: 'Clean single-column layout' },
-  { icon: FileDown, title: 'Instant PDF', desc: 'Download right after payment' },
+  { icon: FileDown, title: 'LaTeX & Word', desc: 'Edit in Overleaf, download instantly' },
   { icon: ShieldCheck, title: 'Privacy First', desc: 'Processed in your browser' },
 ]
 
 const STEPS = [
-  { icon: CloudUpload, title: 'Upload Resume', desc: 'Upload a PDF or DOCX file, or paste the text.' },
+  { icon: CloudUpload, title: 'Upload Resume', desc: 'Upload a PDF, Word, LaTeX or TXT file, or paste the text.' },
   { icon: BarChart3, title: 'Get Your ATS Score', desc: 'See a detailed analysis & improvement tips — free.' },
-  { icon: Download, title: 'Pay & Download', desc: `Get your ATS-friendly PDF for just ₹${PRICE_INR}.` },
+  { icon: Download, title: 'Pay & Download', desc: `Get your ATS-friendly LaTeX resume for just ₹${PRICE_INR}.` },
 ]
 
 const TESTIMONIALS = [
@@ -67,11 +67,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do I receive my ATS-friendly resume?',
-    a: 'Right after your payment succeeds, the ATS-friendly PDF downloads automatically. You can also click "Download again" on the same page.',
+    a: 'Right after your payment succeeds, your ATS-friendly resume downloads automatically as a LaTeX (.tex) file. One click opens it in Overleaf, which turns it into a PDF; you can also download a Word version, and switch between all templates on the same page.',
   },
   {
     q: 'Which file types can I upload?',
-    a: 'PDF and DOCX. If your PDF is a scanned image, use the "Paste Text" option instead.',
+    a: 'PDF, Word (.docx), LaTeX (.tex) and plain text (.txt). If your PDF is a scanned image, use the "Paste Text" option instead.',
   },
   {
     q: 'Is my data safe?',
@@ -190,7 +190,7 @@ export default function HomePage() {
             </h1>
             <p className="mt-5 font-bold text-ink text-lg">ATS-Optimized Resume That Gets You Interview Calls.</p>
             <p className="mt-2 text-slate-600 max-w-lg">
-              Check your ATS score free, find missing keywords &amp; download an ATS-friendly PDF for just{' '}
+              Check your ATS score free, find missing keywords &amp; download an ATS-friendly LaTeX resume for just{' '}
               <strong className="text-navy">₹{PRICE_INR}</strong>!
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
@@ -305,7 +305,7 @@ export default function HomePage() {
               </div>
               <p className="text-white/70 text-xs mt-1">One-time payment</p>
               <ul className="mt-5 space-y-3">
-                {['Everything in the free scan', `${TEMPLATES.length} resume templates to choose from`, 'Clean single-column ATS layout', 'Stronger, cleaned-up bullet points', 'Instant PDF download after payment'].map(f => (
+                {['Everything in the free scan', `${TEMPLATES.length} LaTeX resume templates to choose from`, 'Clean single-column ATS layout', 'Stronger, cleaned-up bullet points', 'Instant LaTeX + Word download, one-click Overleaf'].map(f => (
                   <li key={f} className="flex items-start gap-2.5 text-sm text-white/95">
                     <CheckCircle2 className="w-4 h-4 text-sky-300 mt-0.5 shrink-0" />{f}
                   </li>

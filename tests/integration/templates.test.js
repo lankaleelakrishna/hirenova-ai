@@ -1,7 +1,8 @@
-// All 12 templates × all 12 synthetic resumes: draw the converted PDF with
-// the site's real code, read it back with the site's real extractor, and check
-// the PDF faithfully contains what the converter decided to write.
-// (Whether the converter kept the ORIGINAL content is preservation.test.js.)
+// Every LaTeX template × every synthetic resume: write the .tex with the
+// site's real code, read it back with the site's real .tex upload path, and
+// check it faithfully contains what the converter decided to write.
+// (Whether the converter kept the ORIGINAL content is preservation.test.js;
+// real pdfLaTeX compilation of every template is tests/latex/compile.test.js.)
 import { describe, it, expect, afterAll } from 'vitest'
 import { TEMPLATES } from '../../lib/templates.js'
 import { RESUMES } from '../fixtures/resumes.js'
@@ -38,8 +39,8 @@ for (const t of TEMPLATES) {
         const duplicates = [...seen].filter(([l, n]) => n > 1 && l.length > 12).map(([l]) => l)
         const unicodeKept = r.id !== 'indic-text' || (out.text.includes('తెలుగు') && out.text.includes('हिंदी'))
 
-        const row = (table[t.id] ||= { pages: [], chars: [], missing: 0, out_of_order: 0, duplicates: 0, unicode_lost: 0, resumes: 0 })
-        row.resumes++; row.pages.push(out.pages); row.chars.push(out.text.length)
+        const row = (table[t.id] ||= { engines: [], chars: [], missing: 0, out_of_order: 0, duplicates: 0, unicode_lost: 0, resumes: 0 })
+        row.resumes++; row.engines.push(out.engine); row.chars.push(out.text.length)
         row.missing += missing.length; row.duplicates += duplicates.length
         if (positions.some((pos, i) => pos < 0 || (i && pos < positions[i - 1]))) row.out_of_order++
         if (!unicodeKept) row.unicode_lost++
