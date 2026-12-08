@@ -23,6 +23,19 @@ import { PRICE_INR, ORIGINAL_PRICE_INR, RAZORPAY_KEY_ID, ALLOW_DEMO_PAYMENT } fr
 const PAID_KEY = 'hirenova_paid_resume'
 const MIN_JD_CHARS = 50
 
+// First half of the resume (by non-empty lines) for the unpaid preview.
+function previewHalf(text = '') {
+  const lines = text.split('\n')
+  const filled = lines.filter((l) => l.trim()).length
+  let seen = 0
+  const keep = []
+  for (const l of lines) {
+    if (l.trim() && ++seen > Math.ceil(filled / 2)) break
+    keep.push(l)
+  }
+  return keep.join('\n').trimEnd()
+}
+
 const BREAKDOWN_LABELS = {
   contact: ['Contact info', 10],
   sections: ['Section headings', 25],
@@ -559,7 +572,19 @@ export default function ScanPage() {
                   )}
                   <details className="mb-3">
                     <summary className="cursor-pointer text-sm font-semibold text-navy">Preview the improved resume text</summary>
-                    <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800">{aiText}</pre>
+                    {paymentId ? (
+                      <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800">{aiText}</pre>
+                    ) : (
+                      // Before payment only the first half is shown; the rest unlocks after paying.
+                      <div className="mt-3 relative bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
+                        <pre className="whitespace-pre-wrap text-xs leading-relaxed p-4 pb-24 text-slate-800 select-none">{previewHalf(aiText)}</pre>
+                        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent via-slate-50/90 to-slate-50 flex items-end justify-center pb-4">
+                          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-navy bg-white border border-slate-200 rounded-full px-4 py-2 shadow-sm">
+                            <Lock className="w-3.5 h-3.5" /> Pay ₹{PRICE_INR} to see and download your full resume
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </details>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-[11px] text-slate-500 flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px" /> Review every line before you send it to employers.</p>
