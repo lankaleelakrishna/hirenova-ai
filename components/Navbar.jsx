@@ -12,12 +12,24 @@ const LINKS = [
   { href: '/#testimonials', label: 'Testimonials' },
 ]
 
+// Hirenova monogram: an "H" whose left stem carries a detached square (the hidden "Hi"),
+// joined by a crossbar rising at a 1:2 slope. Redrawn from the brand sheet as vector.
+export function LogoMark({ light = false, className = 'h-9 w-auto' }) {
+  const ink = light ? '#ffffff' : '#172C4C'
+  return (
+    <svg viewBox="0 0 226 246" className={className} role="img" aria-label="Hirenova">
+      <rect x="0" y="0" width="62" height="61" rx="9" fill="#3B7BF5" />
+      <rect x="0" y="82" width="62" height="164" rx="9" fill={ink} />
+      <rect x="164" y="0" width="62" height="246" rx="9" fill={ink} />
+      <polygon points="56,150 170,94 170,155 56,211" fill={ink} />
+    </svg>
+  )
+}
+
 export function Logo({ light = false }) {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-navy rounded-xl flex items-center justify-center shadow-md shadow-blue-600/30">
-        <span className="text-white font-black text-lg leading-none">H</span>
-      </div>
+      <LogoMark light={light} className="h-8 w-auto" />
       <span className={`font-extrabold text-xl tracking-tight ${light ? 'text-white' : 'text-ink'}`}>
         HireNova <span className={light ? 'font-medium text-white' : 'text-navy'}>AI</span>
       </span>
